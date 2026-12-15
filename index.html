@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>حاسبة نقاط الترقية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef2ee; --surface:#ffffff; --surface2:#f4f7f4; --ink:#16211b; --muted:#5c6b62;
+    --line:#dce5dd; --primary:#0b6b4f; --primary-ink:#ffffff; --gold:#b8862b;
+    --c-perf:#0b6b4f; --c-train:#1d7a8c; --c-cog:#b8862b; --c-vol:#8c4a6e;
+    --danger:#b3261e; --shadow:0 10px 30px rgba(18,40,30,.08);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1411; --surface:#16211b; --surface2:#1b2921; --ink:#eaf2ec; --muted:#a7b8ad;
+      --line:#2a3a30; --primary:#2fa37c; --primary-ink:#08130e; --gold:#d9ab4e;
+      --c-perf:#2fa37c; --c-train:#3ba7bd; --c-cog:#d9ab4e; --c-vol:#c47ba3;
+      --danger:#f2b8b5; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    line-height:1.65;
+  }
+  button,input{font:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
+  header.intro{padding:10px 2px 18px}
+  .scope{display:inline-block;background:var(--surface);border:1px solid var(--line);color:var(--primary);
+    border-radius:999px;padding:4px 14px;font-size:.85rem;font-weight:600}
+  h1{font-size:clamp(1.7rem,4.5vw,2.5rem);margin:12px 0 6px;line-height:1.3;font-weight:700}
+  .lede{color:var(--muted);margin:0;max-width:640px;font-size:1.02rem}
+  .weights{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .weights span{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:.9rem}
+  .weights b{font-variant-numeric:tabular-nums}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+
+  /* compact sticky summary (phones) */
+  .sticky-score{display:none}
+  @media (max-width:899px){
+    .sticky-score{display:flex;align-items:center;gap:14px;position:sticky;top:8px;z-index:20;
+      background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
+      padding:10px 16px;margin-bottom:16px}
+    .sticky-score .num{font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+    .sticky-score .of{color:var(--muted);font-size:.85rem}
+    .sticky-score .bar{flex:1}
+  }
+
+  .layout{display:grid;grid-template-columns:1fr;gap:18px;align-items:start}
+  @media (min-width:900px){
+    .layout{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}
+    aside.result{position:sticky;top:16px}
+  }
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;margin-bottom:18px;box-shadow:var(--shadow)}
+  .card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .card-head h2{margin:0;font-size:1.25rem;display:flex;align-items:center;gap:9px}
+  .card-head h2 .dot{width:13px;height:13px;margin:0}
+  .max-badge{color:var(--muted);font-size:.9rem;background:var(--surface2);border:1px solid var(--line);
+    padding:2px 12px;border-radius:999px;white-space:nowrap}
+  .max-badge b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .hint{color:var(--muted);font-size:.92rem;margin:8px 0 0}
+  .subtotal{margin-top:16px;background:var(--surface2);border:1px dashed var(--line);border-radius:12px;
+    padding:10px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.95rem}
+  .subtotal b{font-variant-numeric:tabular-nums}
+
+  label.field{display:block;margin-top:16px;font-weight:600}
+  .input-row{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
+  input[type=number]{
+    width:140px;min-height:48px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;
+    background:var(--surface2);color:var(--ink);font-size:1.15rem;font-weight:600;text-align:center;
+    font-variant-numeric:tabular-nums}
+  input[type=number]:focus{outline:2px solid var(--primary);outline-offset:1px;border-color:transparent}
+  .unit{color:var(--muted)}
+  input[type=range]{flex:1;min-width:160px;accent-color:var(--primary);height:40px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chips button{min-height:40px;padding:6px 16px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--surface);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .chips button[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+  .warn{color:var(--danger);font-size:.9rem;margin-top:8px;display:none}
+  .warn.show{display:block}
+
+  .stepper-row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:14px 0;border-bottom:1px solid var(--line)}
+  .stepper-row:last-of-type{border-bottom:none}
+  .stepper-row .desc{flex:1;min-width:0}
+  .stepper-row .desc .t{font-weight:600}
+  .stepper-row .desc .s{color:var(--muted);font-size:.88rem}
+  .stepper{display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .stepper button{width:42px;height:42px;border-radius:12px;border:1.5px solid var(--line);
+    background:var(--surface2);color:var(--ink);font-size:1.25rem;line-height:1;font-weight:700}
+  .stepper button:disabled{opacity:.35;cursor:not-allowed}
+  .stepper .count{width:44px;text-align:center;font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
+
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;
+    background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px 16px;cursor:pointer;min-height:56px}
+  .switch-row .t{font-weight:600}
+  .switch-row .s{color:var(--muted);font-size:.88rem}
+  .switch{position:relative;width:54px;height:32px;flex-shrink:0}
+  .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .switch .track{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:background .2s;pointer-events:none}
+  .switch .track::after{content:"";position:absolute;top:4px;inset-inline-start:4px;width:24px;height:24px;
+    background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .switch input:checked + .track{background:var(--primary)}
+  .switch input:checked + .track::after{transform:translateX(-22px)}
+  .switch input:focus-visible + .track{outline:2px solid var(--primary);outline-offset:2px}
+
+  .progress{height:12px;background:var(--surface2);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:12px}
+  .progress > div{height:100%;border-radius:999px;transition:width .35s ease;width:0}
+
+  /* result panel */
+  aside.result .card{margin-bottom:0}
+  .total-line{display:flex;align-items:baseline;gap:10px}
+  .total-num{font-size:3.4rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--primary)}
+  .total-of{color:var(--muted);font-size:1.05rem}
+  .stacked{display:flex;height:18px;border-radius:999px;overflow:hidden;background:var(--surface2);
+    border:1px solid var(--line);margin:14px 0 6px}
+  .stacked > div{height:100%;transition:width .35s ease;width:0}
+  .seg-perf{background:var(--c-perf)} .seg-train{background:var(--c-train)}
+  .seg-cog{background:var(--c-cog)} .seg-vol{background:var(--c-vol)}
+  .breakdown{margin-top:14px}
+  .brow{padding:11px 0;border-bottom:1px solid var(--line)}
+  .brow:last-child{border-bottom:none}
+  .brow .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .brow .name{font-weight:600}
+  .brow .pts{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .brow .pts b{font-size:1.1rem}
+  .brow .pts span{color:var(--muted);font-size:.88rem}
+  .brow .detail{color:var(--muted);font-size:.87rem}
+  .brow .progress{height:8px;margin-top:7px}
+  .note-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;font-size:.92rem;margin-top:14px}
+  .note-box b{font-variant-numeric:tabular-nums}
+  h3.insights-title{margin:20px 0 8px;font-size:1.05rem}
+  ul.insights{margin:0;padding:0;list-style:none}
+  ul.insights li{padding:9px 0;border-bottom:1px dashed var(--line);font-size:.95rem;display:flex;gap:9px}
+  ul.insights li:last-child{border-bottom:none}
+  ul.insights .gain{margin-inline-start:auto;font-weight:700;color:var(--primary);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+  .actions button{min-height:50px;border-radius:13px;font-weight:700;font-size:.98rem;padding:8px 10px}
+  .btn-primary{background:var(--primary);border:1.5px solid var(--primary);color:var(--primary-ink)}
+  .btn-ghost{background:var(--surface);border:1.5px solid var(--line);color:var(--ink)}
+  .btn-danger-ghost{background:var(--surface);border:1.5px solid var(--line);color:var(--danger);grid-column:1/-1}
+  .example-row{margin-top:14px;text-align:center}
+  .example-row button{background:none;border:none;color:var(--primary);font-weight:600;
+    text-decoration:underline;min-height:40px;padding:6px 10px}
+  .toast{position:fixed;inset-inline:0;bottom:calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    display:flex;justify-content:center;pointer-events:none;z-index:60;opacity:0;transition:opacity .25s}
+  .toast.show{opacity:1}
+  .toast span{background:var(--ink);color:var(--bg);padding:10px 22px;border-radius:999px;font-weight:600;box-shadow:var(--shadow)}
+
+  footer{margin-top:26px;color:var(--muted);font-size:.92rem;text-align:center}
+  footer .credit{margin-top:8px;font-weight:600;color:var(--ink)}
+
+  /* print / PDF modal */
+  .overlay{position:fixed;inset:0;background:rgba(8,18,13,.55);z-index:50;display:none;
+    align-items:flex-start;justify-content:center;overflow-y:auto;padding:18px 12px}
+  .overlay.open{display:flex}
+  .modal{background:var(--surface);border-radius:20px;max-width:560px;width:100%;padding:20px;box-shadow:var(--shadow)}
+  .modal h2{margin:0 0 4px;font-size:1.2rem}
+  .modal .sub{color:var(--muted);font-size:.92rem;margin:0 0 16px}
+  .sheet{background:#fff;color:#16211b;border:1px solid #dce5dd;border-radius:14px;padding:22px}
+  .sheet h3{margin:0 0 2px;font-size:1.25rem;text-align:center}
+  .sheet .sheet-sub{text-align:center;color:#5c6b62;font-size:.88rem;margin-bottom:14px}
+  .sheet table{width:100%;border-collapse:collapse;font-size:.96rem}
+  .sheet th,.sheet td{padding:9px 8px;border-bottom:1px solid #e4eae4;text-align:right}
+  .sheet td.num,.sheet th.num{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sheet .grand td{font-weight:700;font-size:1.08rem;border-top:2px solid #0b6b4f;border-bottom:none}
+  .sheet .sheet-foot{margin-top:14px;font-size:.85rem;color:#5c6b62;text-align:center}
+  .modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .modal-actions button{min-height:50px;border-radius:13px;font-weight:700}
+
+  @media print{
+    body{background:#fff}
+    .wrap,.toast{display:none !important}
+    .overlay{position:static;display:block !important;background:none;padding:0;overflow:visible}
+    .modal{box-shadow:none;max-width:none;padding:0}
+    .modal h2,.modal .sub,.modal-actions{display:none !important}
+    .sheet{border:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important}
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <span class="scope">للمرتبة العاشرة فما دون · تعميم المعايير والأوزان 2026</span>
+    <h1>كم مجموع نقاط ترقيتك من 100؟</h1>
+    <p class="lede">أدخل تقييم أدائك ودوراتك وساعات تطوعك ودرجة القدرة المعرفية إن وجدت، وستظهر نتيجتك مفصّلة فورًا مع أسرع الطرق لرفع نقاطك.</p>
+    <div class="weights" aria-label="أوزان عناصر المفاضلة">
+      <span><i class="dot" style="background:var(--c-perf)"></i>الأداء <b>30</b></span>
+      <span><i class="dot" style="background:var(--c-train)"></i>التدريب <b>15</b></span>
+      <span><i class="dot" style="background:var(--c-cog)"></i>القدرة المعرفية <b>25</b></span>
+      <span><i class="dot" style="background:var(--c-vol)"></i>التطوع <b>30</b></span>
+    </div>
+  </header>
+
+  <div class="sticky-score" aria-hidden="true">
+    <div><span class="num" id="stickyTotal">0</span> <span class="of">من 100</span></div>
+    <div class="bar">
+      <div class="stacked" style="margin:0">
+        <div class="seg-perf" data-seg="perf"></div><div class="seg-train" data-seg="train"></div>
+        <div class="seg-cog" data-seg="cog"></div><div class="seg-vol" data-seg="vol"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <main>
+      <!-- الأداء -->
+      <section class="card" aria-labelledby="h-perf">
+        <div class="card-head">
+          <h2 id="h-perf"><i class="dot" style="background:var(--c-perf)"></i>تقييم الأداء</h2>
+          <span class="max-badge">الحد الأقصى <b>30</b> نقطة</span>
+        </div>
+        <p class="hint">نتيجتك في تقييم الأداء الوظيفي من 5، وتُحسب: التقييم ÷ 5 × 30.</p>
+        <label class="field" for="perfInput">تقييمك من 5</label>
+        <div class="input-row">
+          <input type="number" id="perfInput" min="0" max="5" step="0.1" inputmode="decimal" placeholder="مثال: 4.5">
+          <span class="unit">من 5</span>
+          <input type="range" id="perfRange" min="0" max="5" step="0.1" value="0" aria-label="تقييم الأداء">
+        </div>
+        <div class="chips" id="perfChips" role="group" aria-label="اختيار سريع للتقييم">
+          <button type="button" data-v="5">5 · ممتاز</button>
+          <button type="button" data-v="4.5">4.5</button>
+          <button type="button" data-v="4">4</button>
+          <button type="button" data-v="3.5">3.5</button>
+          <button type="button" data-v="3">3</button>
+        </div>
+        <p class="warn" id="perfWarn">التقييم يكون بين 0 و5.</p>
+        <div class="subtotal"><span>نقاط الأداء</span><b><span data-pts="perf">0</span> من 30</b></div>
+      </section>
+
+      <!-- التدريب -->
+      <section class="card" aria-labelledby="h-train">
+        <div class="card-head">
+          <h2 id="h-train"><i class="dot" style="background:var(--c-train)"></i>برامج التطوير والتدريب</h2>
+          <span class="max-badge">الحد الأقصى <b>15</b> نقطة</span>
+        </div>
+        <p class="hint">كل برنامج يمنحك نسبة من وزن عنصر التدريب، وسقف العنصر 100% أي 15 نقطة. يُحتسب التدريب من الجهات المعتمدة وخارج أوقات الدوام الرسمي.</p>
+
+        <div class="stepper-row">
+          <div class="desc">
+            <div class="t">برنامج يومين فأكثر — حكومي أو جامعة، بلا اختبار اجتياز</div>
+            <div class="s">30% من عنصر التدريب لكل برنامج</div>
+          </div>
+          <div class="stepper" data-key="trainNoTest">
+            <button type="button" data-dir="1" aria-label="زيادة برامج يومين فأكثر بلا اختبار">+</button>
+            <span class="count">0</span>
+            <button type="button" data-dir="-1" aria-label="إنقاص برامج يومين فأكثر بلا اختبار">−</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <div class="desc">
+            <div class="t">برنامج باختبار اجتياز — جهة حكومية</div>
+            <div class="s">60% من عنصر التدريب لكل برنامج</div>
+          </div>
+          <div class="stepper" data-key="trainGovTest">
+            <button type="button" data-dir="1" aria-label="زيادة برامج حكومية باختبار اجتياز">+</button>
+            <span class="count">0</span>
+            <button type="button" data-dir="-1" aria-label="إنقاص برامج حكومية باختبار اجتياز">−</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <div class="desc">
+            <div class="t">برنامج باختبار اجتياز — دولي</div>
+            <div class="s">80% من عنصر التدريب لكل برنامج</div>
+          </div>
+          <div class="stepper" data-key="trainIntlTest">
+            <button type="button" data-dir="1" aria-label="زيادة برامج دولية باختبار اجتياز">+</button>
+            <span class="count">0</span>
+            <button type="button" data-dir="-1" aria-label="إنقاص برامج دولية باختبار اجتياز">−</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <div class="desc">
+            <div class="t">برنامج باختبار اجتياز — جهة خاصة</div>
+            <div class="s">40% من عنصر التدريب لكل برنامج</div>
+          </div>
+          <div class="stepper" data-key="trainPrivTest">
+            <button type="button" data-dir="1" aria-label="زيادة برامج خاصة باختبار اجتياز">+</button>
+            <span class="count">0</span>
+            <button type="button" data-dir="-1" aria-label="إنقاص برامج خاصة باختبار اجتياز">−</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <div class="desc">
+            <div class="t">تعلم ذاتي حكومي — إثرائي / دروب / منصة الجهة</div>
+            <div class="s">1% من عنصر التدريب لكل برنامج</div>
+          </div>
+          <div class="stepper" data-key="trainSelf">
+            <button type="button" data-dir="1" aria-label="زيادة برامج التعلم الذاتي">+</button>
+            <span class="count">0</span>
+            <button type="button" data-dir="-1" aria-label="إنقاص برامج التعلم الذاتي">−</button>
+          </div>
+        </div>
+
+        <div class="progress" aria-hidden="true"><div id="trainBar" style="background:var(--c-train)"></div></div>
+        <div class="subtotal">
+          <span>نسبة عنصر التدريب المحققة: <b id="trainPct">0%</b> من 100%</span>
+          <b><span data-pts="train">0</span> من 15</b>
+        </div>
+        <p class="warn" id="trainCapWarn">وصلت إلى سقف عنصر التدريب (100%)، وأي برامج إضافية لن ترفع نقاط التدريب أكثر من 15.</p>
+      </section>
+
+      <!-- القدرة المعرفية -->
+      <section class="card" aria-labelledby="h-cog">
+        <div class="card-head">
+          <h2 id="h-cog"><i class="dot" style="background:var(--c-cog)"></i>اختبار القدرة المعرفية</h2>
+          <span class="max-badge">الحد الأقصى <b>25</b> نقطة</span>
+        </div>
+        <p class="hint">درجتك في الاختبار كنسبة مئوية، وتُحسب: النسبة × 25. إن لم تختبر بعد، اترك الخانة فارغة وسيظهر مجموعك دون هذا العنصر.</p>
+        <label class="field" for="cogInput">درجتك في الاختبار (اختياري)</label>
+        <div class="input-row">
+          <input type="number" id="cogInput" min="0" max="100" step="0.1" inputmode="decimal" placeholder="مثال: 80">
+          <span class="unit">٪</span>
+        </div>
+        <p class="warn" id="cogWarn">الدرجة تكون بين 0 و100٪.</p>
+        <div class="subtotal"><span>نقاط القدرة المعرفية</span><b><span data-pts="cog">لم تُدخل بعد</span></b></div>
+      </section>
+
+      <!-- التطوع -->
+      <section class="card" aria-labelledby="h-vol">
+        <div class="card-head">
+          <h2 id="h-vol"><i class="dot" style="background:var(--c-vol)"></i>البرامج التطوعية</h2>
+          <span class="max-badge">الحد الأقصى <b>30</b> نقطة</span>
+        </div>
+        <p class="hint">ساعاتك المعتمدة في المنصة الوطنية للعمل التطوعي خارج أوقات الدوام. كل 160 ساعة تمنحك 24 نقطة، وما دونها يُحسب تناسبيًا، وما فوقها لا يضيف نقاطًا.</p>
+        <label class="field" for="volInput">ساعات التطوع المعتمدة</label>
+        <div class="input-row">
+          <input type="number" id="volInput" min="0" step="0.5" inputmode="decimal" placeholder="مثال: 120">
+          <span class="unit">ساعة</span>
+        </div>
+        <div class="progress" aria-hidden="true"><div id="volBar" style="background:var(--c-vol)"></div></div>
+        <p class="hint" id="volHint">هدفك 160 ساعة للحصول على 24 نقطة كاملة من هذا الجزء.</p>
+
+        <label class="switch-row" for="distinguished">
+          <span>
+            <span class="t">لديّ شهادة الموظف المتميز</span><br>
+            <span class="s">تضيف 6 نقاط إلى عنصر التطوع</span>
+          </span>
+          <span class="switch">
+            <input type="checkbox" id="distinguished">
+            <span class="track"></span>
+          </span>
+        </label>
+
+        <div class="subtotal"><span>نقاط التطوع</span><b><span data-pts="vol">0</span> من 30</b></div>
+      </section>
+    </main>
+
+    <!-- النتيجة -->
+    <aside class="result" aria-labelledby="h-result">
+      <section class="card">
+        <h2 id="h-result" style="margin:0;font-size:1.1rem;color:var(--muted);font-weight:600">مجموع نقاطك</h2>
+        <div class="total-line" aria-live="polite">
+          <span class="total-num" id="totalNum">0</span>
+          <span class="total-of">من 100 نقطة</span>
+        </div>
+        <div class="stacked" aria-hidden="true">
+          <div class="seg-perf" data-seg="perf"></div><div class="seg-train" data-seg="train"></div>
+          <div class="seg-cog" data-seg="cog"></div><div class="seg-vol" data-seg="vol"></div>
+        </div>
+
+        <div class="breakdown">
+          <div class="brow">
+            <div class="top"><span class="name"><i class="dot" style="background:var(--c-perf)"></i>الأداء</span>
+              <span class="pts"><b data-pts="perf">0</b> <span>من 30</span></span></div>
+            <div class="detail" id="detail-perf">لم تُدخل تقييمك بعد</div>
+            <div class="progress"><div data-bar="perf" style="background:var(--c-perf)"></div></div>
+          </div>
+          <div class="brow">
+            <div class="top"><span class="name"><i class="dot" style="background:var(--c-train)"></i>التدريب</span>
+              <span class="pts"><b data-pts="train">0</b> <span>من 15</span></span></div>
+            <div class="detail" id="detail-train">لا برامج مدخلة بعد</div>
+            <div class="progress"><div data-bar="train" style="background:var(--c-train)"></div></div>
+          </div>
+          <div class="brow">
+            <div class="top"><span class="name"><i class="dot" style="background:var(--c-cog)"></i>القدرة المعرفية</span>
+              <span class="pts"><b data-pts="cog-short">—</b> <span>من 25</span></span></div>
+            <div class="detail" id="detail-cog">لم تُدخل درجتك بعد</div>
+            <div class="progress"><div data-bar="cog" style="background:var(--c-cog)"></div></div>
+          </div>
+          <div class="brow">
+            <div class="top"><span class="name"><i class="dot" style="background:var(--c-vol)"></i>التطوع</span>
+              <span class="pts"><b data-pts="vol">0</b> <span>من 30</span></span></div>
+            <div class="detail" id="detail-vol">لم تُدخل ساعات تطوعك بعد</div>
+            <div class="progress"><div data-bar="vol" style="background:var(--c-vol)"></div></div>
+          </div>
+        </div>
+
+        <div class="note-box" id="cogNote"></div>
+
+        <h3 class="insights-title">أين ترفع نقاطك أسرع؟</h3>
+        <ul class="insights" id="insights"></ul>
+
+        <div class="actions">
+          <button type="button" class="btn-primary" id="copyBtn">نسخ النتيجة</button>
+          <button type="button" class="btn-ghost" id="printBtn">طباعة / PDF</button>
+          <button type="button" class="btn-danger-ghost" id="clearBtn">مسح البيانات</button>
+        </div>
+        <div class="example-row">
+          <button type="button" id="exampleBtn">تعبئة مثال للتجربة</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <p>النتيجة تقديرية للاسترشاد فقط، والمرجع النهائي في احتساب النقاط هو إدارة الموارد البشرية في جهتك.</p>
+    <p class="credit">إعداد: بندر إسحاق</p>
+  </footer>
+</div>
+
+<!-- نافذة الطباعة / PDF -->
+<div class="overlay" id="printOverlay" role="dialog" aria-modal="true" aria-labelledby="printTitle">
+  <div class="modal">
+    <h2 id="printTitle">نتيجتك جاهزة</h2>
+    <p class="sub">نزّلها ملف PDF، أو انسخها نصًا. وللطباعة من متصفحك اختر «طباعة» من قائمة المتصفح وستظهر هذه الورقة وحدها.</p>
+    <div class="sheet" id="printSheet"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-primary" id="downloadPdfBtn">تنزيل PDF</button>
+      <button type="button" class="btn-ghost" id="closePrintBtn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastText"></span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var state = {
+    perf: null,            // 0..5 or null
+    trainNoTest: 0,        // 30% each, open count
+    trainGovTest: 0,       // 60% each, open count
+    trainIntlTest: 0,      // 80% each, open count
+    trainPrivTest: 0,      // 40% each, open count
+    trainSelf: 0,          // 1% each, open count
+    cog: null,             // 0..100 or null
+    volHours: null,        // hours or null
+    distinguished: false
+  };
+
+  function $(s, r){ return (r||document).querySelector(s); }
+  function $$(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
+  function fmt(n){
+    var r = Math.round(n * 100) / 100;
+    return (r % 1 === 0) ? String(r) : String(r).replace(/0+$/,"").replace(/\.$/,"");
+  }
+  function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+
+  function compute(){
+    var perfPts = state.perf === null ? 0 : (state.perf / 5) * 30;
+
+    var trainRawPct = state.trainNoTest * 30 + state.trainGovTest * 60 +
+                      state.trainIntlTest * 80 + state.trainPrivTest * 40 +
+                      state.trainSelf * 1;
+    var trainPct = Math.min(100, trainRawPct);
+    var trainPts = (trainPct / 100) * 15;
+
+    var cogPts = state.cog === null ? 0 : (state.cog / 100) * 25;
+
+    var hours = state.volHours === null ? 0 : state.volHours;
+    var volHoursPts = (Math.min(hours, 160) / 160) * 24;
+    var volPts = Math.min(30, volHoursPts + (state.distinguished ? 6 : 0));
+
+    var total = perfPts + trainPts + cogPts + volPts;
+    return {
+      perfPts: perfPts, trainPct: trainPct, trainRawPct: trainRawPct, trainPts: trainPts,
+      cogPts: cogPts, volHoursPts: volHoursPts, volPts: volPts, total: total
+    };
+  }
+
+  function trainDetailText(){
+    var parts = [];
+    if (state.trainNoTest)  parts.push(state.trainNoTest + " برنامج يومين فأكثر بلا اختبار");
+    if (state.trainGovTest) parts.push(state.trainGovTest + " حكومي باختبار اجتياز");
+    if (state.trainIntlTest) parts.push(state.trainIntlTest + " دولي باختبار اجتياز");
+    if (state.trainPrivTest) parts.push(state.trainPrivTest + " خاص باختبار اجتياز");
+    if (state.trainSelf) parts.push(state.trainSelf + " تعلم ذاتي");
+    return parts.length ? parts.join(" · ") : "لا برامج مدخلة بعد";
+  }
+
+  function render(){
+    var r = compute();
+
+    // totals + stacked bars
+    $("#totalNum").textContent = fmt(r.total);
+    $("#stickyTotal").textContent = fmt(r.total);
+    var segs = { perf: r.perfPts, train: r.trainPts, cog: r.cogPts, vol: r.volPts };
+    $$("[data-seg]").forEach(function(el){
+      el.style.width = segs[el.getAttribute("data-seg")] + "%";
+    });
+
+    // point labels
+    $$('[data-pts="perf"]').forEach(function(el){ el.textContent = fmt(r.perfPts); });
+    $$('[data-pts="train"]').forEach(function(el){ el.textContent = fmt(r.trainPts); });
+    $$('[data-pts="vol"]').forEach(function(el){ el.textContent = fmt(r.volPts); });
+    $$('[data-pts="cog"]').forEach(function(el){
+      el.textContent = state.cog === null ? "لم تُدخل بعد" : fmt(r.cogPts) + " من 25";
+    });
+    $$('[data-pts="cog-short"]').forEach(function(el){
+      el.textContent = state.cog === null ? "—" : fmt(r.cogPts);
+    });
+
+    // element bars (share of that element's max)
+    var bars = { perf: r.perfPts/30*100, train: r.trainPct,
+                 cog: state.cog === null ? 0 : state.cog, vol: r.volPts/30*100 };
+    $$("[data-bar]").forEach(function(el){
+      el.style.width = bars[el.getAttribute("data-bar")] + "%";
+    });
+
+    // details
+    $("#detail-perf").textContent = state.perf === null
+      ? "لم تُدخل تقييمك بعد"
+      : "تقييمك " + fmt(state.perf) + " من 5";
+    $("#detail-train").textContent = trainDetailText() +
+      (state.trainNoTest + state.trainGovTest + state.trainIntlTest + state.trainPrivTest + state.trainSelf > 0
+        ? " — " + fmt(r.trainPct) + "% من عنصر التدريب" : "");
+    $("#detail-cog").textContent = state.cog === null
+      ? "لم تُدخل درجتك بعد"
+      : "درجتك " + fmt(state.cog) + "٪";
+    var volParts = [];
+    if (state.volHours !== null) volParts.push(fmt(state.volHours) + " ساعة تطوع = " + fmt(r.volHoursPts) + " نقطة");
+    if (state.distinguished) volParts.push("شهادة الموظف المتميز +6");
+    $("#detail-vol").textContent = volParts.length ? volParts.join(" · ") : "لم تُدخل ساعات تطوعك بعد";
+
+    // training card
+    $("#trainPct").textContent = fmt(r.trainPct) + "%";
+    $("#trainBar").style.width = r.trainPct + "%";
+    $("#trainCapWarn").classList.toggle("show", r.trainRawPct > 100);
+
+    // volunteer card
+    var hours = state.volHours === null ? 0 : state.volHours;
+    $("#volBar").style.width = Math.min(100, hours / 160 * 100) + "%";
+    $("#volHint").textContent = state.volHours === null
+      ? "هدفك 160 ساعة للحصول على 24 نقطة كاملة من هذا الجزء."
+      : hours >= 160
+        ? "وصلت إلى حد 160 ساعة، وحققت 24 نقطة كاملة من ساعات التطوع."
+        : "بقي لك " + fmt(160 - hours) + " ساعة للوصول إلى 160 ساعة و24 نقطة كاملة.";
+
+    // cognitive note / projection
+    var note = $("#cogNote");
+    if (state.cog === null) {
+      note.innerHTML = "مجموعك الحالي <b>" + fmt(r.total) + "</b> لا يشمل القدرة المعرفية. " +
+        "لو حصلت على <b>80٪</b> في الاختبار لأصبح مجموعك <b>" + fmt(r.total + 20) + "</b>، " +
+        "ولو حصلت على <b>100٪</b> لبلغ <b>" + fmt(r.total + 25) + "</b>.";
+    } else {
+      note.innerHTML = "مجموعك <b>" + fmt(r.total) + "</b> من 100 شاملًا جميع العناصر الأربعة." +
+        (r.total < 100 ? " ينقصك <b>" + fmt(100 - r.total) + "</b> نقطة عن العلامة الكاملة." : "");
+    }
+
+    renderInsights(r);
+  }
+
+  function renderInsights(r){
+    var items = [];
+    var hours = state.volHours === null ? 0 : state.volHours;
+
+    if (!state.distinguished) {
+      items.push({ gain: 6, text: "شهادة الموظف المتميز تضيف إلى عنصر التطوع" });
+    }
+    if (hours < 160) {
+      var need = 160 - hours;
+      items.push({ gain: (need / 160) * 24,
+        text: "إكمال ساعات التطوع إلى 160 ساعة (ينقصك " + fmt(need) + " ساعة)" });
+    }
+    if (r.trainPct < 100) {
+      var addPct = Math.min(30, 100 - r.trainPct);
+      items.push({ gain: addPct / 100 * 15,
+        text: "برنامج تدريبي يومين فأكثر من جهة حكومية أو جامعة (بلا اختبار اجتياز)" });
+    }
+    if (r.trainPct < 100) {
+      var left = 100 - r.trainPct;
+      items.push({ gain: left / 100 * 15,
+        text: "برامج التعلم الذاتي الحكومي لاستكمال عنصر التدريب (" + fmt(left) + " برنامجًا، كل برنامج +0.15 نقطة)" });
+    }
+    if (state.perf !== null && state.perf < 5) {
+      items.push({ gain: (5 - state.perf) / 5 * 30,
+        text: "رفع تقييم الأداء إلى 5 (كل 0.1 في التقييم = 0.6 نقطة)" });
+    }
+    if (state.cog === null) {
+      items.push({ gain: 25, text: "اختبار القدرة المعرفية لم يُحتسب بعد، ويضيف حتى", approx: true });
+    } else if (state.cog < 100) {
+      items.push({ gain: (100 - state.cog) / 100 * 25,
+        text: "رفع درجة القدرة المعرفية (كل 4٪ إضافية = نقطة واحدة)" });
+    }
+
+    items.sort(function(a, b){ return b.gain - a.gain; });
+    var ul = $("#insights");
+    ul.innerHTML = "";
+    if (!items.length) {
+      var li = document.createElement("li");
+      li.textContent = "حققت العلامة الكاملة في جميع العناصر.";
+      ul.appendChild(li);
+      return;
+    }
+    items.slice(0, 4).forEach(function(it){
+      var li = document.createElement("li");
+      var span = document.createElement("span");
+      span.textContent = it.text;
+      var gain = document.createElement("span");
+      gain.className = "gain";
+      gain.textContent = "+" + fmt(it.gain);
+      li.appendChild(span);
+      li.appendChild(gain);
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---- inputs ---- */
+  var perfInput = $("#perfInput"), perfRange = $("#perfRange");
+  function setPerf(v, fromRange){
+    if (v === null || v === "" || isNaN(v)) {
+      state.perf = null;
+      if (!fromRange) perfRange.value = 0;
+    } else {
+      var over = v < 0 || v > 5;
+      $("#perfWarn").classList.toggle("show", over);
+      state.perf = clamp(v, 0, 5);
+      if (!fromRange) perfRange.value = state.perf;
+    }
+    $$("#perfChips button").forEach(function(b){
+      b.setAttribute("aria-pressed", state.perf !== null && parseFloat(b.getAttribute("data-v")) === state.perf ? "true" : "false");
+    });
+    render();
+  }
+  perfInput.addEventListener("input", function(){
+    setPerf(perfInput.value === "" ? null : parseFloat(perfInput.value), false);
+  });
+  perfRange.addEventListener("input", function(){
+    var v = parseFloat(perfRange.value);
+    perfInput.value = v === 0 ? "" : fmt(v);
+    $("#perfWarn").classList.remove("show");
+    setPerf(v === 0 ? null : v, true);
+  });
+  $$("#perfChips button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var v = parseFloat(b.getAttribute("data-v"));
+      perfInput.value = fmt(v);
+      $("#perfWarn").classList.remove("show");
+      setPerf(v, false);
+    });
+  });
+
+  $$(".stepper").forEach(function(stepper){
+    var key = stepper.getAttribute("data-key");
+    var countEl = $(".count", stepper);
+    function sync(){
+      countEl.textContent = state[key];
+      $$("button", stepper).forEach(function(b){
+        var dir = parseInt(b.getAttribute("data-dir"), 10);
+        b.disabled = dir < 0 && state[key] <= 0;
+      });
+    }
+    stepper._sync = sync;
+    $$("button", stepper).forEach(function(b){
+      b.addEventListener("click", function(){
+        var dir = parseInt(b.getAttribute("data-dir"), 10);
+        state[key] = Math.max(0, state[key] + dir);
+        sync();
+        render();
+      });
+    });
+    sync();
+  });
+
+  var cogInput = $("#cogInput");
+  cogInput.addEventListener("input", function(){
+    if (cogInput.value === "") { state.cog = null; $("#cogWarn").classList.remove("show"); }
+    else {
+      var v = parseFloat(cogInput.value);
+      $("#cogWarn").classList.toggle("show", v < 0 || v > 100);
+      state.cog = isNaN(v) ? null : clamp(v, 0, 100);
+    }
+    render();
+  });
+
+  var volInput = $("#volInput");
+  volInput.addEventListener("input", function(){
+    if (volInput.value === "") state.volHours = null;
+    else {
+      var v = parseFloat(volInput.value);
+      state.volHours = isNaN(v) ? null : Math.max(0, v);
+    }
+    render();
+  });
+
+  $("#distinguished").addEventListener("change", function(e){
+    state.distinguished = e.target.checked;
+    render();
+  });
+
+  /* ---- actions ---- */
+  var toastTimer = null;
+  function toast(msg){
+    $("#toastText").textContent = msg;
+    $("#toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ $("#toast").classList.remove("show"); }, 2600);
+  }
+
+  function resultText(){
+    var r = compute();
+    var lines = [
+      "حاسبة نقاط الترقية — للمرتبة العاشرة فما دون",
+      "تقييم الأداء: " + fmt(r.perfPts) + " من 30" +
+        (state.perf === null ? " (لم يُدخل التقييم)" : " (التقييم " + fmt(state.perf) + " من 5)"),
+      "التدريب: " + fmt(r.trainPts) + " من 15 (" + fmt(r.trainPct) + "% من عنصر التدريب)",
+      "القدرة المعرفية: " + (state.cog === null ? "لم تُدخل بعد" : fmt(r.cogPts) + " من 25 (الدرجة " + fmt(state.cog) + "٪)"),
+      "التطوع: " + fmt(r.volPts) + " من 30" +
+        (state.volHours === null ? "" : " (" + fmt(state.volHours) + " ساعة") +
+        (state.distinguished ? " + شهادة الموظف المتميز" : ""),
+      "المجموع: " + fmt(r.total) + " من 100" + (state.cog === null ? " (دون القدرة المعرفية)" : ""),
+      "النتيجة تقديرية، والمرجع النهائي إدارة الموارد البشرية.",
+      "إعداد: بندر إسحاق"
+    ];
+    return lines.join("\n");
+  }
+
+  function copyText(text, okMsg){
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast(okMsg); }
+      catch (e) { toast("تعذر النسخ تلقائيًا"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, fallback);
+    } else fallback();
+  }
+
+  $("#copyBtn").addEventListener("click", function(){
+    copyText(resultText(), "تم نسخ النتيجة");
+  });
+
+  function buildSheet(){
+    var r = compute();
+    function row(name, detail, pts, max){
+      return "<tr><td>" + name + "<br><small style='color:#5c6b62'>" + detail + "</small></td>" +
+             "<td class='num'>" + pts + " من " + max + "</td></tr>";
+    }
+    $("#printSheet").innerHTML =
+      "<h3>حاسبة نقاط الترقية</h3>" +
+      "<div class='sheet-sub'>للمرتبة العاشرة فما دون · تعميم المعايير والأوزان 2026</div>" +
+      "<table>" +
+      row("تقييم الأداء", state.perf === null ? "لم يُدخل التقييم" : "التقييم " + fmt(state.perf) + " من 5", fmt(r.perfPts), 30) +
+      row("برامج التطوير والتدريب", trainDetailText() + " — " + fmt(r.trainPct) + "% من العنصر", fmt(r.trainPts), 15) +
+      row("اختبار القدرة المعرفية", state.cog === null ? "لم تُدخل الدرجة بعد" : "الدرجة " + fmt(state.cog) + "٪",
+          state.cog === null ? "—" : fmt(r.cogPts), 25) +
+      row("البرامج التطوعية",
+          (state.volHours === null ? "لم تُدخل الساعات" : fmt(state.volHours) + " ساعة تطوع") +
+          (state.distinguished ? " · شهادة الموظف المتميز +6" : ""), fmt(r.volPts), 30) +
+      "<tr class='grand'><td>المجموع" + (state.cog === null ? " (دون القدرة المعرفية)" : "") +
+      "</td><td class='num'>" + fmt(r.total) + " من 100</td></tr>" +
+      "</table>" +
+      "<div class='sheet-foot'>النتيجة تقديرية للاسترشاد فقط، والمرجع النهائي إدارة الموارد البشرية في جهتك.<br>إعداد: بندر إسحاق</div>";
+  }
+
+  $("#printBtn").addEventListener("click", function(){
+    buildSheet();
+    $("#printOverlay").classList.add("open");
+  });
+  $("#closePrintBtn").addEventListener("click", function(){
+    $("#printOverlay").classList.remove("open");
+  });
+  $("#printOverlay").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("open");
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") $("#printOverlay").classList.remove("open");
+  });
+
+  $("#downloadPdfBtn").addEventListener("click", function(){
+    var btn = this;
+    if (typeof html2canvas === "undefined" || !window.jspdf) {
+      toast("تعذر تجهيز ملف PDF، جرّب نسخ النتيجة");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "جارٍ تجهيز الملف…";
+    html2canvas($("#printSheet"), { scale: 2, backgroundColor: "#ffffff" }).then(function(canvas){
+      var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+      var pageW = pdf.internal.pageSize.getWidth();
+      var margin = 14;
+      var imgW = pageW - margin * 2;
+      var imgH = canvas.height * imgW / canvas.width;
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", margin, margin, imgW, imgH);
+      pdf.save("نقاط-الترقية.pdf");
+      toast("تم تنزيل ملف PDF");
+    }).catch(function(){
+      toast("تعذر تجهيز ملف PDF، جرّب نسخ النتيجة");
+    }).then(function(){
+      btn.disabled = false;
+      btn.textContent = "تنزيل PDF";
+    });
+  });
+
+  $("#clearBtn").addEventListener("click", function(){
+    state = { perf: null, trainNoTest: 0, trainGovTest: 0, trainIntlTest: 0,
+              trainPrivTest: 0, trainSelf: 0, cog: null, volHours: null, distinguished: false };
+    perfInput.value = ""; perfRange.value = 0;
+    cogInput.value = ""; volInput.value = "";
+    $("#distinguished").checked = false;
+    $$(".warn").forEach(function(w){ w.classList.remove("show"); });
+    $$(".stepper").forEach(function(s){ s._sync(); });
+    $$("#perfChips button").forEach(function(b){ b.setAttribute("aria-pressed", "false"); });
+    render();
+    toast("تم مسح البيانات");
+  });
+
+  $("#exampleBtn").addEventListener("click", function(){
+    state.perf = 5;
+    state.trainNoTest = 2; state.trainGovTest = 0; state.trainIntlTest = 0;
+    state.trainPrivTest = 0; state.trainSelf = 2;
+    state.cog = null; state.volHours = 450; state.distinguished = false;
+    perfInput.value = "5"; perfRange.value = 5;
+    cogInput.value = ""; volInput.value = "450";
+    $("#distinguished").checked = false;
+    $$(".stepper").forEach(function(s){ s._sync(); });
+    $$("#perfChips button").forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-v") === "5" ? "true" : "false");
+    });
+    render();
+    toast("تمت تعبئة المثال: المجموع 63.3 من 100");
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
