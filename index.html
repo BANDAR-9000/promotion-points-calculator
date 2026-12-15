@@ -45,6 +45,16 @@
   .wrap{max-width:1120px;margin:0 auto;padding:20px 16px 40px}
   header.intro{padding:10px 2px 18px}
   .intro-top{display:flex;gap:16px;align-items:center}
+  .intro-title{min-width:0;flex:1}
+  .share-link-btn{margin-inline-start:auto;align-self:flex-start;flex-shrink:0;
+    background:var(--surface);border:1px solid var(--line);color:var(--primary);
+    border-radius:999px;padding:5px 10px;font-size:.7rem;font-weight:600;line-height:1.4;
+    min-height:32px;white-space:nowrap}
+  @media (max-width:640px){
+    .intro-top{flex-wrap:wrap;row-gap:10px}
+    .share-link-btn{order:2}
+    .intro-title{order:3;flex-basis:100%}
+  }
   .app-icon{width:72px;height:72px;border-radius:18px;flex-shrink:0;
     box-shadow:0 8px 20px rgba(11,107,79,.35)}
   @media (max-width:480px){ .app-icon{width:60px;height:60px;border-radius:15px} }
@@ -190,7 +200,7 @@
   @page{margin:14mm}
   @media print{
     body{background:#fff;padding-bottom:0}
-    .wrap,.toast{display:none !important}
+    .wrap,.toast,.share-link-btn{display:none !important}
     .print-area{display:block !important}
     .sheet{padding:0}
   }
@@ -205,10 +215,11 @@
   <header class="intro">
     <div class="intro-top">
       <img class="app-icon" id="appIcon" width="72" height="72" alt="أيقونة حاسبة نقاط الترقية">
-      <div>
+      <div class="intro-title">
         <span class="scope">للمرتبة العاشرة فما دون · تعميم المعايير والأوزان 2026</span>
         <h1>كم مجموع نقاط ترقيتك من 100؟</h1>
       </div>
+      <button type="button" class="share-link-btn" id="shareLinkBtn">مشاركة رابط البرنامج</button>
     </div>
     <script>
       (function(){
@@ -763,6 +774,22 @@
 
   $("#copyBtn").addEventListener("click", function(){
     copyText(resultText(), "تم نسخ النتيجة");
+  });
+
+  $("#shareLinkBtn").addEventListener("click", function(){
+    var shareData = {
+      title: "حاسبة نقاط الترقية",
+      text: "حاسبة نقاط الترقية",
+      url: "https://bandar-9000.github.io/promotion-points-calculator/"
+    };
+    if (navigator.share) {
+      navigator.share(shareData).catch(function(err){
+        if (err && err.name === "AbortError") return;
+        copyText(shareData.url, "تم نسخ رابط البرنامج");
+      });
+    } else {
+      copyText(shareData.url, "تم نسخ رابط البرنامج");
+    }
   });
 
   function buildSheet(){
